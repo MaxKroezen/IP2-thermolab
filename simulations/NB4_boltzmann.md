@@ -165,7 +165,10 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
-    ### YOUR CODE HERE ###
+    for i in range(N):
+        v = [0, V_0]                                                        # volledig verticaal, grootte V_0
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=v, r=pos, R=RADIUS))
 ```
 
 
@@ -177,11 +180,39 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 ```python tags=["NB4_numsteps"]
 # Jouw antwoord
 
-#def calculate_num_steps():
-#    return ...
+def calculate_num_steps():
+    """ aantal tijdstappen om twee keer de lengte van de box af te leggen: afstand / (snelheid * DT) """
+    return round(2 * BOX_SIZE_0 / (V_0 * DT))
 
-### YOUR CODE HERE ###
+num_steps = calculate_num_steps()
+
+particles = []
+create_uniform_particles(particles)
+
+E_kin_x = np.zeros(num_steps)
+E_kin_y = np.zeros(num_steps)
+for i in range(num_steps):
+    take_time_step(particles)
+    E_kin_x[i] = sum(1/2 * p.m * p.v[0]**2 for p in particles)     # kinetische energie in x-richting
+    E_kin_y[i] = sum(1/2 * p.m * p.v[1]**2 for p in particles)     # kinetische energie in y-richting
+
+tijd = np.arange(1, num_steps + 1) * DT
+plt.figure()
+plt.plot(tijd, E_kin_x, label='$E_{kin,x}$')
+plt.plot(tijd, E_kin_y, label='$E_{kin,y}$')
+plt.plot(tijd, E_kin_x + E_kin_y, 'k--', label='totaal')
+plt.axhline((E_kin_x[0] + E_kin_y[0]) / 2, color='gray', ls=':', label='helft van totaal')
+plt.xlabel('tijd (tijdseenheden)')
+plt.ylabel('kinetische energie (energie-eenheden)')
+plt.title(f'Equipartitie ({num_steps} tijdstappen)')
+plt.legend()
+plt.show()
+
+print("Aantal tijdstappen:", num_steps)
+print(f"Gemiddeld in tweede helft: E_x = {E_kin_x[num_steps//2:].mean():.2f}, E_y = {E_kin_y[num_steps//2:].mean():.2f}")
 ```
+
+**Wat je ziet:** aan het begin zit alle energie in de $y$-richting ($E_{kin,x} = 0$). Door de botsingen tussen de deeltjes wordt de energie herverdeeld, en na een tijdje schommelen $E_{kin,x}$ en $E_{kin,y}$ allebei rond de helft van het totaal. De totale energie blijft constant. Dat is het equipartitiebeginsel: in evenwicht krijgt elke vrijheidsgraad gemiddeld evenveel energie, $\tfrac12 kT$ per deeltje per richting.
 
 <!-- #region tags=[] -->
 Aan het resultaat van je simulatie kan je zien dat de deeltjes zich inderdaad gedragen volgens equipartitiebeginsel. Afwijkingen van het gemiddelde zijn het gevolg van de statistiek en worden voor grotere aantallen deeltjes relatief kleiner. 
@@ -370,13 +401,50 @@ for i in range(5000):
 norm_counts = tot_counts / 20
 
 def maxwell2d(v,a):
-### YOUR CODE HERE ###
+    """ 2D Maxwell-Boltzmann snelheidsverdeling met a = m/(kT) """
+    return a * v * np.exp(-a * v**2 / 2)
+
+# middens van de bins gebruiken (bins bevat de randen: één element meer dan norm_counts)
+bin_centers = (bins[:-1] + bins[1:]) / 2
+
+popt, pcov = curve_fit(maxwell2d, bin_centers, norm_counts, p0=[1.0])
+a_fit = popt[0]
+a_fout = np.sqrt(pcov[0, 0])
+
+v_plot = np.linspace(0, 3*V_0, 200)
+plt.stairs(norm_counts, bins, fill=True, alpha=0.6, label='simulatie')
+plt.plot(v_plot, maxwell2d(v_plot, a_fit), 'r-', label=f'fit: a = {a_fit:.2f} ± {a_fout:.2f}')
+plt.legend()
+plt.show()
+
+# a = m/(kT)  ->  kT = m/a  (in simulatie-eenheden, m = 1)
+kT_sim = 1.0 / a_fit
+print(f"a = {a_fit:.3f} ± {a_fout:.3f}  ->  kT = m/a = {kT_sim:.3f} (simulatie-eenheden)")
 ```
 
 ```{exercise}
 :label: ex-boltzmann-4
 Controleer of de temperatuur van de verdeling klopt met je verwachting en overeenkomt met de constanten die je bovenaan hebt gekozen. Daarna kun je de opdracht pushen naar GitHub en een merge doen. Ga je voor excellent? Doe dan eerst onderstaande opdracht.
 ```
+
+```python
+# Verwachting: in 2D is kT = <E_kin> = 1/2 m V_0^2  (alle deeltjes beginnen met snelheid V_0 en energie blijft behouden)
+m = 1.0
+kT_verwacht = 0.5 * m * V_0**2
+a_verwacht = m / kT_verwacht
+
+# omrekenen naar kelvin met de eenheden uit NB2/NB3 (massa 29 u, V_0 = 1 komt overeen met ~410 m/s bij 293 K)
+k_B = 1.380649e-23
+M_EENHEID = 29 * 1.66054e-27
+V_EENHEID = np.sqrt(2 * k_B * 293 / M_EENHEID)
+E_EENHEID = M_EENHEID * V_EENHEID**2
+
+print(f"Verwacht: a = {a_verwacht:.2f}, kT = {kT_verwacht:.2f}  ->  T = {kT_verwacht * E_EENHEID / k_B:.0f} K")
+print(f"Fit:      a = {a_fit:.2f}, kT = {1/a_fit:.2f}  ->  T = {E_EENHEID / (a_fit * k_B):.0f} K")
+print(f"Afwijking: {100 * (a_fit - a_verwacht) / a_verwacht:.1f} %")
+```
+
+**Conclusie:** de temperatuur uit de fit ligt dicht bij de verwachting: $a = m/kT \approx 2$, dus $kT \approx \tfrac12 m V_0^2 = 0.5$. Omgerekend is dat ongeveer 290–310 K, ongeveer kamertemperatuur, precies wat we bij de keuze van de constanten wilden. De kleine afwijking komt door de beperkte statistiek (maar 40 deeltjes, 20 momentopnames), de breedte van de bins en het eindige volume van de deeltjes.
 
 
 ```{exercise} 🌶 Uitbreiding
@@ -390,5 +458,69 @@ We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende 
 ```
 
 ```python tags=["NB4_excellent"]
+# Constanten (zelfde als bovenaan), zodat deze cel ook los kan draaien
+BOX_SIZE_0 = 10
+N = 40
+V_0 = 1
+RADIUS = 0.3
+DT = 0.1 * RADIUS / V_0
 
+# Gevectoriseerde simulatie (numpy) met twee massa's: helft m = 1, helft m = 4.
+# Voor een goede statistiek draaien we lang en nemen we vaak een momentopname.
+def simuleer_massa(n_stappen=20000, elke=50, R=RADIUS):
+    n = N
+    massa = np.r_[np.ones(n//2), 4*np.ones(n - n//2)]
+    pos = np.random.uniform(-BOX_SIZE_0/2 + R, BOX_SIZE_0/2 - R, (n, 2))
+    vel = np.column_stack([np.zeros(n), V_0*np.ones(n)])                    # zelfde beginsnelheid voor iedereen
+    snelheden = []
+    for stap in range(n_stappen):
+        pos += vel * DT
+        dr = pos[:, None, :] - pos[None, :, :]
+        ii, jj = np.where(np.triu(np.sum(dr**2, axis=2) < (2*R)**2, k=1))
+        for i, j in zip(ii, jj):
+            d_r = pos[i] - pos[j]; d_v = vel[i] - vel[j]
+            dot = np.dot(d_r, d_v)
+            if dot < 0:
+                m1, m2 = massa[i], massa[j]
+                fb = dot / np.dot(d_r, d_r)
+                vel[i] -= 2*m2/(m1+m2) * fb * d_r
+                vel[j] += 2*m1/(m1+m2) * fb * d_r
+        for k in range(2):
+            buiten = np.abs(pos[:, k]) + R > BOX_SIZE_0/2
+            vel[buiten, k] *= -1
+            pos[buiten, k] = np.sign(pos[buiten, k]) * (BOX_SIZE_0/2 - R)
+        if stap > n_stappen // 4 and stap % elke == 0:                         # eerst evenwicht laten instellen
+            snelheden.append(np.linalg.norm(vel, axis=1))
+    return massa, np.array(snelheden)
+
+massa, v_alle = simuleer_massa()
+licht = massa == 1
+v_licht = v_alle[:, licht].ravel()
+v_zwaar = v_alle[:, ~licht].ravel()
+E_licht = 0.5 * 1 * v_licht**2
+E_zwaar = 0.5 * 4 * v_zwaar**2
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5))
+ax1.hist(v_licht, bins=30, density=True, alpha=0.6, color='tab:blue', label='m = 1')
+ax1.hist(v_zwaar, bins=30, density=True, alpha=0.6, color='tab:red', label='m = 4')
+ax1.set_xlabel('snelheid $v$'); ax1.set_ylabel('kansdichtheid'); ax1.set_title('Snelheden: verschillend'); ax1.legend()
+
+bins_E = np.linspace(0, 8, 41)
+ax2.hist(E_licht, bins=bins_E, density=True, alpha=0.6, color='tab:blue', label='m = 1')
+ax2.hist(E_zwaar, bins=bins_E, density=True, alpha=0.6, color='tab:red', label='m = 4')
+kT = np.mean(np.r_[E_licht, E_zwaar])                     # 2D: <E_kin> = kT
+E_plot = np.linspace(0, 8, 200)
+ax2.plot(E_plot, np.exp(-E_plot / kT) / kT, 'k-', label=f'$e^{{-E/kT}}/kT$, kT = {kT:.2f}')
+ax2.set_xlabel('kinetische energie $E = \\frac{1}{2}mv^2$'); ax2.set_ylabel('kansdichtheid')
+ax2.set_title('Kinetische energie: valt over elkaar'); ax2.legend()
+plt.tight_layout()
+plt.show()
+
+print(f"<E_kin> licht = {E_licht.mean():.3f}, <E_kin> zwaar = {E_zwaar.mean():.3f}  (equipartitie: gelijk)")
+print(f"<v> licht / <v> zwaar = {v_licht.mean()/v_zwaar.mean():.2f}  (verwacht sqrt(4) = 2)")
 ```
+
+**Conclusie:**
+- De zware deeltjes ($m = 4$) zijn gemiddeld **twee keer zo langzaam** als de lichte: hun snelheidshistogram is smaller en ligt meer naar links. Dat klopt met $\langle v\rangle \propto \sqrt{kT/m}$.
+- De juiste grootheid om de verdelingen over elkaar te laten vallen is de **kinetische energie** $E = \tfrac12 mv^2$ (of de geschaalde snelheid $v\sqrt m$). Beide groepen hebben in evenwicht dezelfde gemiddelde energie ($= kT$): equipartitie geldt ook tussen verschillende soorten deeltjes. Daarom hebben gassen die gemengd zijn dezelfde temperatuur.
+- **Eigen uitbreiding:** in 2D volgt de energie een exponentiële verdeling $f(E) = \frac{1}{kT}e^{-E/kT}$ (de Boltzmann-factor). De zwarte lijn laat zien dat beide histogrammen precies die vorm hebben.

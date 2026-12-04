@@ -48,7 +48,10 @@ Als model gaan we uit van een deel van het volume van een fietsband die onder ee
 ```
 
 ```{solution} ex-recap-1
-### YOUR CODE HERE ###
+Uit de ideale gaswet $pV = Nk_BT$ volgt het volume per molecuul:
+$$V_\text{molecuul} = \frac{V}{N} = \frac{k_B T}{p} = \frac{1.38\cdot10^{-23}\cdot 293}{10\cdot 10^{5}} \approx 4.0\cdot 10^{-27}\ \mathrm{m^3}$$
+Een kubus met dit volume heeft ribben van
+$$\sqrt[3]{4.0\cdot10^{-27}} \approx 1.6\cdot10^{-9}\ \mathrm{m} = 1.6\ \mathrm{nm}.$$
 ```
 
 De simulatie die we gaan maken bevat maar twee dimensies. We kunnen het oppervlak per deeltje in deze simulatie daarom kiezen als het zojuist berekende $V_\text{molecuul}^{2/3}$.
@@ -68,7 +71,9 @@ Ook deze heb je hierna nodig.
 ```
 
 ```{solution} ex-recap-2
-### YOUR CODE HERE ###
+Met $f = 2$ (twee dimensies) geldt $\tfrac12 m\langle v^2\rangle = k_B T$, dus $v = \sqrt{2k_BT/m}$.
+Lucht bestaat vooral uit N$_2$ en O$_2$: gemiddeld $m \approx 29\,\mathrm{u} = 29\cdot 1.66\cdot10^{-27} \approx 4.8\cdot10^{-26}$ kg. Bij $T = 293$ K:
+$$v = \sqrt{\frac{2\cdot 1.38\cdot10^{-23}\cdot 293}{4.8\cdot10^{-26}}} \approx 4.1\cdot10^{2}\ \mathrm{m/s}.$$
 ```
 
 ```{exercise} Radius
@@ -77,7 +82,9 @@ In de python cell hieronder staan enkele waarden gegeven. Het aantal deeltjes $N
 ```
 
 ```{solution} ex-recap-3
-### YOUR CODE HERE ###
+In de simulatie zitten $N = 40$ deeltjes in een box van $10\times10$, dus het oppervlak per deeltje is $100/40 = 2.5$ (simulatie-eenheden)$^2$. In het echt is dat $V_\text{molecuul}^{2/3} = (1.6\ \mathrm{nm})^2 \approx 2.6\ \mathrm{nm^2}$. Eén lengte-eenheid in de simulatie komt dus overeen met ongeveer $1$ nm.
+Een luchtmolecuul (N$_2$) heeft een diameter van ongeveer $0.37$ nm, dus een straal van ongeveer $0.2$ nm. `RADIUS = 0.3` (≈ 0.3 nm) heeft daarmee de goede orde van grootte; de deeltjes zijn klein vergeleken met de onderlinge afstand ($\approx 1.6$), net als in een echt gas.
+De snelheid `V_0 = 1` staat voor $\approx 4\cdot10^2$ m/s; één tijdseenheid is dan $1\ \mathrm{nm} / (4\cdot10^2\ \mathrm{m/s}) \approx 2.5$ ps.
 ```
 
 ```{exercise} DT
@@ -85,14 +92,16 @@ In de python cell hieronder staan enkele waarden gegeven. Het aantal deeltjes $N
 Bekijk de waarde van `DT`. Hoe zorgt deze waaarde ervoor dat het onwaarschijnlijk is dat een botsing gemist wordt? Zet in het groene commentaar bij elke constante in welk eenheid deze wordt weergegeven.
 ```
 
+**Antwoord:** `DT = 0.1 * RADIUS / V_0` betekent dat een deeltje per tijdstap $V_0\cdot DT = 0.1\,R$ aflegt: een twintigste van zijn diameter. Twee deeltjes die naar elkaar toe bewegen komen per stap hooguit $0.2\,R$ dichter bij elkaar. Ze kunnen dus nooit in één stap door elkaar heen schieten; de overlap wordt altijd gezien voordat ze voorbij elkaar zijn.
+
 Onze simulatie modelleert dus een klein systeem zonder rekening te houden met de kracht tussen de luchtmoleculen. Je zult zien dat we toch al behoorlijk wat van de processor vragen om deze berekeningen te doen. Om een meer realistische modelsimulatie te maken is daarom een serieuze uitdaging, die veel wiskunde en programmeerervaring vraagt. Op dit ogenblik wordt dit bijvoorbeeld gevraagd bij een van de eerste opdrachten van het vak 'Computational Physics' van de master Applied Physics. 
 
 ```python tags=["NB2_init"] editable=true slideshow={"slide_type": ""}
-BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
-N = 40                         # Aantal deeltjes
-V_0 = 1                        # Startsnelheid van deeltjes
-RADIUS = 0.3                   # Straal van moleculen
-DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+BOX_SIZE_0 = 10                # Hoogte en lengte startvolume        [lengte-eenheid, ≈ 1 nm]
+N = 40                         # Aantal deeltjes                     [-]
+V_0 = 1                        # Startsnelheid van deeltjes          [snelheidseenheid, ≈ 4e2 m/s]
+RADIUS = 0.3                   # Straal van moleculen                [lengte-eenheid, ≈ 1 nm]
+DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen  [tijdseenheid = lengte/snelheid, ≈ 2.5 ps]
 ```
 
 ### Particle class
@@ -183,14 +192,17 @@ Leg uit dat d.m.v. onderstaande code de deeltjes allemaal dezelfde snelheid hebb
 ```
 
 ```{solution} ex-recap-5
-Jouw antwoord hier...
-### YOUR CODE HERE ###
+**Snelheid:** $v_x$ wordt willekeurig gekozen tussen $-V_0$ en $V_0$. Daarna wordt $v_y = \pm\sqrt{V_0^2 - v_x^2}$ gekozen (met een willekeurig teken). Dan geldt voor elk deeltje $|\vec v| = \sqrt{v_x^2 + v_y^2} = V_0$: allemaal dezelfde snelheid, alleen een andere richting.
+
+**Positie:** `np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)` geeft twee getallen ($x$ en $y$) die elk uniform (met gelijke kans) over de box verdeeld zijn. De marge van één straal zorgt dat geen deeltje half buiten de box begint.
+
+*Opmerking:* `particles.clear` mist haakjes en doet dus niets; `particles.clear()` maakt de lijst echt leeg. Daarnaast zijn de *richtingen* niet helemaal uniform verdeeld, omdat $v_x$ uniform is gekozen en niet de hoek.
 ```
 
 ```python tags=["NB2_init"] editable=true slideshow={"slide_type": ""}
 def create_particles(particles):
     ''' Leegmaken en opnieuw aanmaken van deeltjes '''
-    particles.clear
+    particles.clear()                # met haakjes, anders wordt de lijst niet leeggemaakt
     for i in range(N):
         vx = np.random.uniform(-V_0, V_0)
         vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
@@ -209,8 +221,9 @@ Leg uit hoe er in onderstaande code wordt voorkomen dat de botsing tussen twee d
 ```
 
 ```{solution} ex-recap-6
-Jouw antwoord hier...
-### YOUR CODE HERE ###
+De binnenste lus begint bij `j = i+1`. Daardoor wordt elk paar deeltjes maar één keer bekeken: het paar (3, 7) komt wel voor, maar (7, 3) niet, en een deeltje wordt nooit met zichzelf vergeleken. Zo wordt elke botsing in één tijdstap maar één keer uitgevoerd.
+
+Extra beveiliging zit in `particle_collision`: als de deeltjes al van elkaar af bewegen (`dot_product >= 0`) gebeurt er niets. Deeltjes die na een botsing nog even overlappen, botsen in de volgende tijdstap dus niet opnieuw.
 ```
 
 ```python editable=true slideshow={"slide_type": ""} tags=["NB2_init"]
@@ -319,10 +332,18 @@ create_particles(particles)
 for i in range(100):
     take_time_step(particles)
     # voeg de som van de kinetische energie in deze stap toe aan energy_tot 
-    ### YOUR CODE HERE ###
+    energy_tot.append(sum(p.kin_energy for p in particles))
 
 # plot de figuur van de kinetische energie als functie van de tijd. 
-### YOUR CODE HERE ###
+tijd = np.arange(1, len(energy_tot) + 1) * DT
+plt.figure()
+plt.plot(tijd, energy_tot, 'b.-')
+plt.xlabel('tijd (tijdseenheden)')
+plt.ylabel('totale kinetische energie (energie-eenheden)')
+plt.title('Totale kinetische energie per tijdstap')
+plt.show()
+
+print("Variatie in de energie:", max(energy_tot) - min(energy_tot))
 ```
 
 ```{exercise} 
@@ -331,8 +352,7 @@ Als je heel nauwkeurig naar de waarde voor de totale kinetische energie kijkt, d
 ```
 
 ```{solution} ex-recap-8
-Jouw antwoord hier...
-### YOUR CODE HERE ###
+De totale energie ($N\cdot\tfrac12 m V_0^2 = 20$) varieert pas op een schaal van ongeveer $10^{-14}$, dus relatief zo'n $10^{-15}$–$10^{-16}$. Natuurkundig blijft de energie behouden: de botsingsformules zijn exact elastisch en de periodieke randen veranderen de snelheid niet. De variatie komt door **afrondingsfouten**: een computer rekent met floating-point getallen van ongeveer 16 significante cijfers, en bij elke botsing wordt er een klein beetje afgerond.
 ```
 
 
@@ -363,6 +383,45 @@ Maak een script waarbij twee deeltjes met dezelfde (absolute) snelheid op een de
 - Leg uit waarom dat een acceptabele benadering is wanneer je veel deeltjes botsingen per tijdseenheid hebt.
 - Voor wie een uitdaging wil: maak een grafiek met het aantal botsingen per tijdseenheid. Dit om bovenstaande benadering verder te verantwoorden.
 ```
+
+**Wat de code doet:** voor elk deeltje `p1` wordt gekeken met welk ander deeltje `p2` het overlapt. Botsen ze, dan wordt de botsing uitgevoerd en komt `p2` op de `ignore_list`. Een deeltje op die lijst wordt daarna overgeslagen als `p1`: het hoeft niet nog eens alle andere deeltjes af te zoeken. Dat scheelt rekentijd als er veel botsingen zijn. Botsingen worden altijd **per paar** afgehandeld: er bestaat geen formule voor drie deeltjes tegelijk.
+
+```python
+# Drie deeltjes: A en B bewegen met dezelfde snelheid naar C toe en raken C tegelijk
+def handle_collisions_ignore(particles):
+    ignore_list = []
+    paren = []
+    for i, p1 in enumerate(particles):
+        if p1 in ignore_list:
+            continue
+        for j, p2 in enumerate(particles):
+            if p1 is p2:
+                continue
+            if collide_detection(particles[i], particles[j]):
+                v_voor = p2.v.copy()
+                particle_collision(particles[i], particles[j])
+                if not np.allclose(v_voor, p2.v):
+                    paren.append((i, j))      # dit paar heeft echt gebotst
+                ignore_list.append(p2)
+    return paren
+
+A = ParticleClass(m=1.0, v=[ 1.0, 0], r=[-0.55, 0], R=RADIUS)
+C = ParticleClass(m=1.0, v=[ 0.0, 0], r=[ 0.0,  0], R=RADIUS)
+B = ParticleClass(m=1.0, v=[-1.0, 0], r=[ 0.55, 0], R=RADIUS)
+drie = [A, C, B]
+
+p_voor = sum(p.momentum for p in drie); E_voor = sum(p.kin_energy for p in drie)
+paren = handle_collisions_ignore(drie)
+p_na = sum(p.momentum for p in drie); E_na = sum(p.kin_energy for p in drie)
+
+namen = ['A', 'C', 'B']
+print("Botsende paren:", [(namen[i], namen[j]) for i, j in paren])
+print("Snelheden na:  A =", A.v, " C =", C.v, " B =", B.v)
+print("Impuls voor/na:", p_voor, p_na, "  Energie voor/na:", E_voor, E_na)
+```
+
+**Resultaat en uitleg:** er botsen steeds maar **twee deeltjes tegelijk**: eerst A met C, daarna C met B. A blijft stilstaan, C gaat naar links en B naar rechts. Een echte gelijktijdige botsing zou symmetrisch zijn (A en B allebei terug), maar impuls en energie blijven wel behouden.
+Dat is een acceptabele benadering: dat drie deeltjes elkaar *precies* in dezelfde tijdstap raken is bij een kleine tijdstap heel zeldzaam. Met veel botsingen per tijdseenheid middelen zulke kleine afwijkingen uit, en voor grootheden als druk en temperatuur tellen alleen behoud van impuls en energie, en die klopt.
 
 
 ````{tip} Nog sneller
@@ -508,6 +567,8 @@ for i in range(N-1):
     pos = Box_length_0*np.random.uniform(-1,1,2)
     particles.append(ParticleClass(m=1.0, v=[vx, vy], r = pos, R=.5,c='blue')) 
 
+# Brownse deeltje: één zwaar deeltje (20x zo zwaar), in rust, midden in de box, rood gekleurd.
+# Het is het laatste deeltje in de lijst: particles[N-1]
 particles.append(ParticleClass(m=20.0, v=[0, 0], r = [0, 0], R=.5,c='red')) 
 
 ```
@@ -520,7 +581,7 @@ Voeg voor deze regel goede metadata toe.
 ```
 
 ```{solution} ex-brownian-1
-### YOUR CODE HERE ###
+In de lus worden $N-1 = 39$ lichte (blauwe) deeltjes gemaakt. De laatste regel voegt daar één extra deeltje aan toe: een **zwaar deeltje** met massa 20 (20 keer zo zwaar als de andere), zonder snelheid, precies in het midden $(0, 0)$ en rood gekleurd. Dit is ons "stuifmeelkorreltje": het zware Brownse deeltje dat door de lichte deeltjes wordt aangestoten. Omdat het als laatste wordt toegevoegd, is het `particles[N-1]`. Als metadata staat er commentaar boven de regel dat uitlegt wat het deeltje is.
 ```
 
 
@@ -543,9 +604,9 @@ plt.ylim(-Box_length_0,Box_length_0)
 
 for particle, particle_object in enumerate(particles):
     plt.plot(particle_object.r[0],particle_object.r[1],color=particle_object.c,marker='.')
-    # plt.arrow(particle_object.r[0],particle_object.r[1], 
-    #           particle_object.v[0],particle_object.v[1], 
-    #           head_width=0.05, head_length=0.1, color='red')
+    plt.arrow(particle_object.r[0],particle_object.r[1], 
+              particle_object.v[0],particle_object.v[1], 
+              head_width=0.05, head_length=0.1, color='red')
 plt.show()
 
 ```
@@ -559,7 +620,8 @@ Hoe wordt er voor gezorgd dat de snelheid van elk deeltje gelijk is?
 ```
 
 ```{solution} ex-brownian-2
-### YOUR CODE HERE ###
+De code in commentaar tekent bij elk deeltje een rode **pijl voor de snelheid**: hij begint bij de positie en wijst in de richting van $\vec v$, met een lengte gelijk aan de snelheid. Na het weghalen van de `#` zie je dat alle blauwe pijlen even lang zijn en het zware deeltje geen pijl heeft (het staat stil).
+Dat elk licht deeltje dezelfde snelheid heeft komt door $v_y = \pm\sqrt{v_0^2 - v_x^2}$: dan is $|\vec v| = \sqrt{v_x^2+v_y^2} = v_0$ voor ieder deeltje.
 ```
 
 We gaan nu de functies van de simulatie weer aanroepen:
@@ -581,22 +643,25 @@ def particle_collision(p1: ParticleClass, p2: ParticleClass):
     
     # Als deeltjes van elkaar weg bewegen dan geen botsing
     if dot_product >= 0: # '='-teken voorkomt ook problemen als delta_r == \vec{0}
-        return
+        return False
     
     distance_squared = np.dot(delta_r, delta_r) 
     # Botsing oplossen volgens elastische botsing in 2D
     p1.v -= 2 * m2 / (m1 + m2) * dot_product / distance_squared * delta_r
     p2.v += 2 * m1 / (m1 + m2) * dot_product / distance_squared * delta_r
+    return True                      # er heeft echt een botsing plaatsgevonden
+
+counter = 0                          # telt het aantal botsingen (wordt elke tijdstap op 0 gezet)
 
 def handle_collisions(particles):
-    ### YOUR CODE HERE ###
+    global counter                   # zodat we de counter buiten de functie kunnen ophogen
     """ alle onderlinge botsingen afhandelen voor deeltjes in lijst """
     num_particles = len(particles)
     for i in range(num_particles):
         for j in range(i+1, num_particles):
             if collide_detection(particles[i], particles[j]):
-                particle_collision(particles[i], particles[j])
-                ### YOUR CODE HERE ###
+                if particle_collision(particles[i], particles[j]):
+                    counter += 1     # alleen echte botsingen tellen
 
 ```
 
@@ -607,12 +672,14 @@ In onderstaande code geven we de code voor de simulatie en volgen we de positie 
 track_x = []
 track_y = []
 
-### YOUR CODE HERE ###
+# tracken van een licht deeltje (het eerste deeltje in de lijst)
+track_x2 = []
+track_y2 = []
 
-### YOUR CODE HERE ###
+botsingen = []                       # aantal botsingen per tijdstap
 
 for i in range(400):
-    ### YOUR CODE HERE ###
+    counter = 0                      # counter voor deze tijdstap op 0
     
     for p in particles:        
         p.update_position()    # Update positie        
@@ -620,16 +687,27 @@ for i in range(400):
         
     handle_collisions(particles)
 
-    ### YOUR CODE HERE ###
+    botsingen.append(counter)        # aantal botsingen in deze tijdstap opslaan
     
     track_x.append(particles[N-1].r[0])
     track_y.append(particles[N-1].r[1])
+    track_x2.append(particles[0].r[0])
+    track_y2.append(particles[0].r[1])
     
-### YOUR CODE HERE ###
+tijd = np.arange(len(botsingen)) * dt
 
 plt.figure()
-plt.plot(track_x,track_y,'r')
-### YOUR CODE HERE ###
+plt.plot(track_x,track_y,'r', label='zwaar deeltje (m = 20)')
+plt.plot(track_x2,track_y2,'b', lw=0.8, alpha=0.7, label='licht deeltje (m = 1)')
+plt.plot(track_x[0], track_y[0], 'ro', ms=4)
+plt.plot(track_x2[0], track_y2[0], 'bo', ms=4)
+plt.xlim(-Box_length_0, Box_length_0)
+plt.ylim(-Box_length_0, Box_length_0)
+plt.gca().set_aspect('equal')
+plt.xlabel('x')
+plt.ylabel('y')
+plt.title('Pad van een zwaar en een licht deeltje')
+plt.legend(loc='upper right', fontsize=8)
 plt.show()
 ```
 
@@ -673,6 +751,7 @@ def init():
     return dots, heavy_dot, light_dot, heavy_path, light_path
 
 def update(frame):
+    global counter                  # zelfde counter als in handle_collisions
     counter = 0
 
     for p in particles:
@@ -728,7 +807,11 @@ ani.save("deeltjes.gif", writer="pillow", fps=20)
 ```
 
 ```{solution} ex-brownian-3
-### YOUR CODE HERE ###
+**Overeenkomsten:** beide deeltjes bewegen in rechte stukjes die bij elke botsing van richting veranderen; beide paden zijn willekeurig (een *random walk*) en blijven binnen de harde wanden.
+
+**Verschillen:** het lichte deeltje beweegt snel (≈ $v_0$) en legt lange, rechte stukken af die bij een botsing sterk van richting veranderen; het vult na een tijdje de hele box. Het zware deeltje beweegt veel langzamer: één botsing met een licht deeltje geeft het maar een klein duwtje (de impuls wordt verdeeld over een 20 keer grotere massa). Het maakt kleine, schokkerige stapjes en blijft in de buurt van het midden: dat is Brownse beweging.
+
+**Meerdere keren runnen:** het pad is elke keer anders, omdat de beginposities en -richtingen van de lichte deeltjes random zijn. Het gedrag is wel steeds hetzelfde: het zware deeltje schuift langzaam en grillig, het lichte deeltje schiet snel door de box. Alleen statistisch (gemiddeld over veel runs of veel deeltjes) kun je er iets zinnigs over zeggen.
 ```
 
 
@@ -741,8 +824,26 @@ Pas bovenstaand idee toe in de eerder gemaakte code.
 Plot hieronder het aantal botsingen als functie van de tijd.
 ```
 
+De counter zit in `handle_collisions` (die telt alleen echte botsingen) en wordt in de tracking-cel per tijdstap opgeslagen in `botsingen`.
+
 ```python
-### YOUR CODE HERE ###
+# aantal botsingen als functie van de tijd (uit de tracking-simulatie hierboven)
+botsingen_arr = np.array(botsingen)
+
+plt.figure()
+plt.plot(tijd, botsingen_arr, 'k.', ms=3, label='per tijdstap')
+# lopend gemiddelde over 25 tijdstappen, zodat de trend zichtbaar wordt
+venster = 25
+lopend = np.convolve(botsingen_arr, np.ones(venster)/venster, mode='valid')
+plt.plot(tijd[venster-1:], lopend, 'r-', label=f'gemiddelde over {venster} stappen')
+plt.xlabel('tijd (tijdseenheden)')
+plt.ylabel('aantal botsingen per tijdstap')
+plt.title('Aantal botsingen als functie van de tijd')
+plt.legend()
+plt.show()
+
+print("Totaal aantal botsingen:", botsingen_arr.sum())
+print("Gemiddeld aantal botsingen per tijdseenheid:", botsingen_arr.sum() / (len(botsingen_arr) * dt))
 ```
 
 ```{warning} 🌶 Let op!
@@ -768,9 +869,70 @@ Maar voor een histogram hebben we veel deeltjes nodig.
 
 
 ```python tags=["NB2_brownian_distance_histogram"] editable=true slideshow={"slide_type": ""}
-### YOUR CODE HERE ###
+# 361 deeltjes, waarvan 1 zwaar. Om dit binnen redelijke tijd te laten draaien
+# rekenen we met numpy-arrays (alle deeltjes tegelijk) in plaats van met losse objecten.
+N_hist = 361                                  # 19 x 19 deeltjes
+oppervlak_per_deeltje = 10**2 / 40            # zelfde dichtheid als bij 40 deeltjes in een box van 10 x 10
+Box_size_hist = np.sqrt(N_hist * oppervlak_per_deeltje)   # box schaalt mee: ~30
+Box_length_hist = Box_size_hist / 2
+R_hist = 0.5
+v0_hist = 1.0
+dt_hist = 0.04
+stappen_hist = 400
 
+# beginposities op een rooster (geen overlap), met het zware deeltje precies in het midden
+rooster = np.linspace(-Box_length_hist + 1, Box_length_hist - 1, 19)
+X, Y = np.meshgrid(rooster, rooster)
+pos = np.column_stack([X.ravel(), Y.ravel()])
+i_zwaar = N_hist // 2                          # middelste roosterpunt = (0, 0)
+
+hoek = np.random.uniform(0, 2*np.pi, N_hist)   # random richting, snelheid v0
+vel = v0_hist * np.column_stack([np.cos(hoek), np.sin(hoek)])
+massa = np.ones(N_hist)
+massa[i_zwaar] = 20.0
+vel[i_zwaar] = 0.0
+
+startpos = pos.copy()
+
+for stap in range(stappen_hist):
+    pos += vel * dt_hist
+
+    # harde wanden
+    for k in range(2):
+        buiten = np.abs(pos[:, k]) + R_hist > Box_length_hist
+        vel[buiten, k] *= -1
+        pos[buiten, k] = np.sign(pos[buiten, k]) * (Box_length_hist - R_hist)
+
+    # botsingen: alle paren in één keer controleren
+    dr = pos[:, None, :] - pos[None, :, :]
+    afstand2 = np.sum(dr**2, axis=2)
+    ii, jj = np.where(np.triu(afstand2 < (2*R_hist)**2, k=1))
+    for i, j in zip(ii, jj):
+        d_r = pos[i] - pos[j]
+        d_v = vel[i] - vel[j]
+        dot = np.dot(d_r, d_v)
+        if dot >= 0:                       # bewegen al uit elkaar
+            continue
+        m1, m2 = massa[i], massa[j]
+        factor_b = dot / np.dot(d_r, d_r)
+        vel[i] -= 2 * m2 / (m1 + m2) * factor_b * d_r
+        vel[j] += 2 * m1 / (m1 + m2) * factor_b * d_r
+
+# afgelegde weg = afstand tussen begin- en eindpunt, voor elk deeltje
+afgelegde_weg = np.linalg.norm(pos - startpos, axis=1)     # array met 361 waarden
+
+plt.figure()
+plt.hist(np.delete(afgelegde_weg, i_zwaar), bins=30, color='tab:blue', alpha=0.7, label='lichte deeltjes (m = 1)')
+plt.axvline(afgelegde_weg[i_zwaar], color='red', lw=2, label=f'zwaar deeltje (m = 20): {afgelegde_weg[i_zwaar]:.2f}')
+plt.xlabel('afgelegde weg (afstand begin-eind)')
+plt.ylabel('aantal deeltjes')
+plt.title(f'Afgelegde weg na {stappen_hist} stappen ({N_hist} deeltjes, box {Box_size_hist:.0f} x {Box_size_hist:.0f})')
+plt.legend()
+plt.show()
 ```
+
+**Wat je ziet:** de lichte deeltjes hebben een brede verdeling van afgelegde wegen (ze zijn snel en worden alle kanten op gestuurd). Het zware deeltje komt bijna niet van zijn plek: het ligt helemaal links in het histogram. Zware deeltjes diffunderen veel langzamer.
+
 
 En nu we toch bezig zijn met twee verschillende deeltjes.... 
 
@@ -783,10 +945,69 @@ We kunnen twee "groepen" van deeltjes aanmaken, elk  met een andere massa. Als w
 ```
 
 ```python
-### YOUR CODE HERE ###
+# Twee groepen deeltjes in een zwaartekrachtsveld: komen de lichte deeltjes boven drijven?
+N_g = 80                                   # 2 x zoveel deeltjes
+breedte, hoogte = 10.0, 20.0               # box 2 x zo hoog als breed
+R_g = 0.3
+dt_g = 0.02
+stappen_g = 4000
+g = np.array([0.0, -0.1])                  # artificieel grote zwaartekracht (in simulatie-eenheden)
 
+massa_g = np.r_[np.ones(N_g//2), 5*np.ones(N_g//2)]     # helft licht (m=1), helft zwaar (m=5)
+licht = massa_g == 1
+
+# willekeurige beginposities zonder overlap
+pos_g = []
+while len(pos_g) < N_g:
+    kandidaat = np.random.uniform([-breedte/2 + R_g, -hoogte/2 + R_g], [breedte/2 - R_g, hoogte/2 - R_g])
+    if all(np.sum((kandidaat - q)**2) > (2*R_g)**2 for q in pos_g):
+        pos_g.append(kandidaat)
+pos_g = np.array(pos_g)
+hoek_g = np.random.uniform(0, 2*np.pi, N_g)
+vel_g = np.column_stack([np.cos(hoek_g), np.sin(hoek_g)])  # snelheid 1 voor alle deeltjes
+
+gem_h_licht, gem_h_zwaar = [], []
+for stap in range(stappen_g):
+    vel_g += g * dt_g
+    pos_g += vel_g * dt_g
+
+    # harde wanden (box is niet vierkant)
+    for k, L in enumerate([breedte/2, hoogte/2]):
+        buiten = np.abs(pos_g[:, k]) + R_g > L
+        vel_g[buiten, k] = -np.sign(pos_g[buiten, k]) * np.abs(vel_g[buiten, k])
+        pos_g[buiten, k] = np.sign(pos_g[buiten, k]) * (L - R_g)
+
+    # onderlinge botsingen
+    dr = pos_g[:, None, :] - pos_g[None, :, :]
+    ii, jj = np.where(np.triu(np.sum(dr**2, axis=2) < (2*R_g)**2, k=1))
+    for i, j in zip(ii, jj):
+        d_r = pos_g[i] - pos_g[j]; d_v = vel_g[i] - vel_g[j]
+        dot = np.dot(d_r, d_v)
+        if dot >= 0:
+            continue
+        m1, m2 = massa_g[i], massa_g[j]
+        fb = dot / np.dot(d_r, d_r)
+        vel_g[i] -= 2*m2/(m1+m2) * fb * d_r
+        vel_g[j] += 2*m1/(m1+m2) * fb * d_r
+
+    gem_h_licht.append(pos_g[licht, 1].mean())
+    gem_h_zwaar.append(pos_g[~licht, 1].mean())
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 5))
+ax1.plot(pos_g[licht, 0], pos_g[licht, 1], 'o', color='tab:blue', ms=5, label='licht (m = 1)')
+ax1.plot(pos_g[~licht, 0], pos_g[~licht, 1], 'o', color='tab:red', ms=5, label='zwaar (m = 5)')
+ax1.set_xlim(-breedte/2, breedte/2); ax1.set_ylim(-hoogte/2, hoogte/2); ax1.set_aspect('equal')
+ax1.set_xlabel('x'); ax1.set_ylabel('y'); ax1.set_title('Eindsituatie'); ax1.legend(fontsize=8)
+
+t_g = np.arange(stappen_g) * dt_g
+ax2.plot(t_g, gem_h_licht, color='tab:blue', label='licht (m = 1)')
+ax2.plot(t_g, gem_h_zwaar, color='tab:red', label='zwaar (m = 5)')
+ax2.set_xlabel('tijd'); ax2.set_ylabel('gemiddelde hoogte y'); ax2.set_title('Gemiddelde hoogte per groep'); ax2.legend()
+plt.tight_layout()
+plt.show()
+
+print("Gemiddelde hoogte laatste kwart, licht:", np.mean(gem_h_licht[-stappen_g//4:]))
+print("Gemiddelde hoogte laatste kwart, zwaar:", np.mean(gem_h_zwaar[-stappen_g//4:]))
 ```
 
-```python
-
-```
+**Conclusie:** het vermoeden klopt. Door botsingen delen de deeltjes hun energie: gemiddeld krijgen ze dezelfde kinetische energie ($\approx k_BT$). Een zwaar deeltje heeft voor dezelfde hoogte meer zwaarte-energie ($mgh$) nodig, dus de zware deeltjes zakken naar de bodem en de lichte deeltjes hebben gemiddeld een grotere hoogte: ze "drijven" boven. Dit is hetzelfde principe als de barometrische hoogteformule, waarin de dichtheid afneemt als $e^{-mgh/k_BT}$.
