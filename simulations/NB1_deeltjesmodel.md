@@ -9,7 +9,7 @@ De basis van een goede computer simulatie ligt, net als bij het oplossen van een
 3. Het aangeven van richtingen en noteren van variabelen. 
 
 ```{exercise}
-Als startopdracht modelleren we twee fietsers. Doorloop de bovenstaande drie stapppen. 
+Als startopdrachtt modelleren we twee fietsers. Doorloop de bovenstaande drie stapppen. 
 ```
 
 
